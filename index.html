@@ -155,7 +155,6 @@ footer { font-size: 12px; color: var(--muted); }
     </div>
     <div id="weak" class="note warn" hidden>직접 만든 열쇠가 짧아요. 16자 이상, 남이 짐작 못 할 문장을 쓰거나 '새 열쇠 만들기'를 쓰세요.</div>
     <div class="opts">
-      <label><input id="remember" type="checkbox"> 이 기기에 열쇠 기억하기</label>
       <span>둘의 열쇠 지문이 같으면 같은 열쇠예요. 만나서 서로 확인하세요.</span>
     </div>
     <div id="keyStatus" class="status" role="status" aria-live="polite"></div>
@@ -405,8 +404,8 @@ footer { font-size: 12px; color: var(--muted); }
   window.__eoneo = { toSlang, fromSlang, derive, slangToHash, hashToSlang, prettySlang };
 
   // ---------- UI ----------
-  const keyEl = $("#key"), plainEl = $("#plain"), slangEl = $("#slang"), rememberEl = $("#remember");
-  const LS_KEY = "eoneo.v3.key", LS_REM = "eoneo.v3.remember", LS_STYLE = "eoneo.style";
+  const keyEl = $("#key"), plainEl = $("#plain"), slangEl = $("#slang");
+  const LS_STYLE = "eoneo.style";
   const MISMATCH = "이 열쇠로는 풀리지 않아요. 열쇠가 다르거나, 은어에서 글자가 빠졌거나 바뀌었어요.";
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -429,14 +428,9 @@ footer { font-size: 12px; color: var(--muted); }
   }
   const isGenerated = s => /^[0-9a-z]{30}$/.test(normKey(s));
 
-  function persist() {
-    if (rememberEl.checked && keyEl.value.trim()) { store.set(LS_KEY, keyEl.value.trim()); store.set(LS_REM, "1"); }
-    else { store.del(LS_KEY); store.set(LS_REM, rememberEl.checked ? "1" : "0"); }
-  }
 
   let fpTimer = null, fpSeq = 0;
   function refreshKey() {
-    persist();
     const raw = keyEl.value;
     const k = normKey(raw);
     $("#weak").hidden = !k || isGenerated(raw) || k.length >= 16;
@@ -541,8 +535,8 @@ footer { font-size: 12px; color: var(--muted); }
       plainEl.value = p;
       say($("#slangStatus"), "풀었어요. 왼쪽 칸에 원래 말이 있어요.", "ok");
     }).catch(() => {
-      askKey("이 기기에 기억된 열쇠와 다른 열쇠로 만든 은어예요.",
-        "이 기기에 기억된 열쇠로는 안 풀려요. 보낸 사람에게 받은 열쇠를 아래 칸에 넣으면 바로 풀려요.");
+      askKey("지금 넣은 열쇠와 다른 열쇠로 만든 은어예요.",
+        "지금 넣은 열쇠로는 안 풀려요. 보낸 사람에게 받은 열쇠를 아래 칸에 넣으면 바로 풀려요.");
     });
   }
   window.addEventListener("hashchange", () => { const s = hashToSlang(location.hash); if (s) receive(s); });
@@ -560,7 +554,6 @@ footer { font-size: 12px; color: var(--muted); }
       } catch (e) { if (keyEl.value.trim()) say(st, "아직 안 풀려요. 받은 열쇠를 정확히 넣어 주세요.", "err"); }
     }, 700);
   });
-  rememberEl.addEventListener("change", persist);
   $("#toggleKey").addEventListener("click", () => {
     const show = keyEl.type === "password";
     keyEl.type = show ? "text" : "password";
@@ -590,19 +583,11 @@ footer { font-size: 12px; color: var(--muted); }
 
   // ---------- 시작 ----------
   paintStyle();
-  // 예전 판이 자동으로 만들어 저장한 열쇠는 지운다
-  store.del("eoneo.key"); store.del("eoneo.remember");
-  rememberEl.checked = store.get(LS_REM) === "1";
-  const saved = rememberEl.checked ? store.get(LS_KEY) : null;
+  // 열쇠는 어디에도 저장하지 않는다. 예전 판이 저장한 열쇠도 지운다.
+  ["eoneo.key", "eoneo.remember", "eoneo.v3.key", "eoneo.v3.remember"].forEach(k => store.del(k));
   const incoming = hashToSlang(location.hash);
-  if (incoming) {
-    if (saved) { keyEl.value = saved; refreshKey(); }
-    receive(incoming);
-  } else if (saved) {
-    keyEl.value = saved; refreshKey();
-  } else {
-    $("#firstNote").hidden = false; refreshKey();
-  }
+  if (incoming) receive(incoming);
+  else $("#firstNote").hidden = false;
 })();
 </script>
 </body>
