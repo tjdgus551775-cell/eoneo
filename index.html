@@ -524,13 +524,26 @@ footer { font-size: 12px; color: var(--muted); }
     slangEl.value = prettySlang(s);
     plainEl.value = "";
     say($("#plainStatus"), "");
-    if (keyEl.value.trim()) { waitingKey = false; $("#recvNote").hidden = true; doDecode(); }
-    else {
-      waitingKey = true; $("#recvNote").hidden = false;
-      keyEl.type = "text"; $("#toggleKey").textContent = "가리기";
-      say($("#slangStatus"), "받은 은어예요. 열쇠를 넣으면 풀려요.");
-      keyEl.focus();
+    const note = $("#recvNote");
+    function askKey(msg, noteText) {
+      waitingKey = true; note.textContent = noteText; note.hidden = false;
+      say($("#slangStatus"), msg);
+      keyEl.focus(); keyEl.select();
     }
+    if (!keyEl.value.trim()) {
+      keyEl.type = "text"; $("#toggleKey").textContent = "가리기";
+      askKey("받은 은어예요. 열쇠를 넣으면 풀려요.", "은어가 도착했어요. 상대에게 받은 열쇠를 아래 칸에 넣으면 바로 풀려요.");
+      return;
+    }
+    waitingKey = false; note.hidden = true;
+    say($("#slangStatus"), "푸는 중…");
+    fromSlang(slangEl.value, keyEl.value).then(p => {
+      plainEl.value = p;
+      say($("#slangStatus"), "풀었어요. 왼쪽 칸에 원래 말이 있어요.", "ok");
+    }).catch(() => {
+      askKey("이 기기에 기억된 열쇠와 다른 열쇠로 만든 은어예요.",
+        "이 기기에 기억된 열쇠로는 안 풀려요. 보낸 사람에게 받은 열쇠를 아래 칸에 넣으면 바로 풀려요.");
+    });
   }
   window.addEventListener("hashchange", () => { const s = hashToSlang(location.hash); if (s) receive(s); });
 
