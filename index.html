@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>둘만의 은어</title>
+<meta name="description" content="같은 열쇠를 가진 두 사람만 풀 수 있는 짧은 한자·한글 은어를 만들고 푸는 도구. 모든 계산은 브라우저 안에서만 합니다.">
+<meta property="og:title" content="둘만의 은어">
+<meta property="og:description" content="같은 열쇠를 가진 두 사람만 풀 수 있는 은어를 만들어요.">
+<meta name="theme-color" content="#2B3FCF">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%232B3FCF%22%2F%3E%3Ctext%20x%3D%2232%22%20y%3D%2245%22%20font-size%3D%2238%22%20text-anchor%3D%22middle%22%20fill%3D%22%23fff%22%20font-family%3D%22serif%22%20font-weight%3D%22700%22%3E%E9%9A%B1%3C%2Ftext%3E%3C%2Fsvg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+/* Layout: 한 줄 기둥. 위에 열쇠 카드, 아래에 '보통 말 ↔ 은어' 두 칸(넓으면 나란히, 좁으면 위아래), 맨 아래 짧은 설명. 은어 칸만 줄 공책처럼. */
+:root {
+  --bg: #ECEFF3;
+  --surface: #FFFFFF;
+  --ink: #141B26;
+  --muted: #5A6576;
+  --line: #D3D9E2;
+  --rule: #DCE2F5;
+  --accent: #2B3FCF;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E4E8FB;
+  --danger: #B42318;
+  --ok: #17734A;
+  --f-display: "Gowun Batang", "Batang", "Noto Serif CJK KR", "SimSun", serif;
+  --f-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10141B; --surface: #171D26; --ink: #E6EAF0; --muted: #97A2B2; --line: #2A3340;
+    --rule: #232C45; --accent: #8E9CFF; --accent-ink: #0E1220; --accent-soft: #1E2545;
+    --danger: #FF8B7B; --ok: #5DD69C; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10141B; --surface: #171D26; --ink: #E6EAF0; --muted: #97A2B2; --line: #2A3340;
+  --rule: #232C45; --accent: #8E9CFF; --accent-ink: #0E1220; --accent-soft: #1E2545;
+  --danger: #FF8B7B; --ok: #5DD69C; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--f-body); font-size: 15px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px;
+}
+.wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+header { display: flex; flex-direction: column; gap: 6px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(30px, 6vw, 42px); line-height: 1.15; margin: 0; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 60ch; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.label { font-size: 12px; letter-spacing: .06em; color: var(--muted); font-weight: 500; }
+
+.keyrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.keyrow input {
+  flex: 1 1 280px; min-width: 0; font-family: var(--f-mono); font-size: 16px; letter-spacing: .03em;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink);
+}
+.keyrow input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.fp .words { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.chip { font-family: var(--f-display); font-weight: 700; background: var(--accent-soft); color: var(--accent); padding: 2px 10px; border-radius: 999px; font-size: 15px; }
+.chip.wait { color: var(--muted); background: transparent; border: 1px dashed var(--line); font-family: var(--f-body); font-weight: 400; font-size: 13px; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; color: var(--muted); }
+.opts label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.note { font-size: 13px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--ink); }
+.note.warn { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+.confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; padding: 10px 12px; border: 1px solid var(--danger); border-radius: 8px; }
+.confirm span { flex: 1 1 240px; }
+
+button {
+  font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; border-radius: 8px; padding: 9px 14px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
+button:hover { border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.primary:hover { filter: brightness(1.08); }
+button.danger { border-color: var(--danger); color: var(--danger); }
+button:disabled { opacity: .55; cursor: progress; }
+
+.seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.seg button { border: 0; border-radius: 6px; padding: 3px 12px; font-size: 13px; background: transparent; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+
+.panes { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 760px) { .panes { grid-template-columns: 1fr 1fr; } }
+.pane-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pane-head .left { display: flex; align-items: center; gap: 8px; }
+.tag { font-size: 11px; letter-spacing: .06em; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
+textarea {
+  width: 100%; min-height: 220px; resize: vertical; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; padding: 12px 14px; line-height: 1.7;
+}
+#slang {
+  font-family: var(--f-display); font-size: 22px; line-height: 2.4rem; padding-top: 0.4rem; letter-spacing: .04em;
+  word-break: keep-all; overflow-wrap: anywhere;
+  background-color: var(--surface);
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(2.4rem - 1px), var(--rule) calc(2.4rem - 1px), var(--rule) 2.4rem);
+  background-position: 0 0.4rem; background-attachment: local;
+}
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.status { font-size: 13px; color: var(--muted); min-height: 1.4em; }
+.status.err { color: var(--danger); }
+.status.ok { color: var(--ok); }
+kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+.how { display: grid; grid-template-columns: 1fr; gap: 18px 28px; }
+@media (min-width: 760px) { .how { grid-template-columns: 1fr 1fr; } }
+.how h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.how p { margin: 0; font-size: 14px; color: var(--muted); max-width: 62ch; }
+.how b { color: var(--ink); font-weight: 600; }
+footer { font-size: 12px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">두 사람용 비밀 말 도구</div>
+    <h1>둘만의 은어</h1>
+    <p class="lede">같은 열쇠를 가진 두 사람만 풀 수 있는 말을 만듭니다. 이 페이지를 누가 갖고 있어도, 열쇠가 다르면 한 글자도 못 풉니다.</p>
+  </header>
+
+  <section class="card" aria-labelledby="keyTitle">
+    <h2 id="keyTitle">우리 열쇠</h2>
+    <div id="firstNote" class="note" hidden>처음이라 새 열쇠를 하나 만들어 뒀어요. 이 열쇠를 상대에게 전하면 바로 같이 쓸 수 있어요. 아래 두 칸은 이 열쇠로 만든 예시예요.</div>
+    <div class="keyrow">
+      <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="열쇠를 넣거나 새로 만드세요" aria-label="열쇠">
+      <button id="toggleKey" type="button">보기</button>
+      <button id="copyKey" type="button">열쇠 복사</button>
+      <button id="newKey" type="button">새 열쇠 만들기</button>
+    </div>
+    <div id="confirmNew" class="confirm" hidden>
+      <span>지금 열쇠를 버리고 새로 만들까요? 지금 열쇠로 만든 은어는 더 이상 풀 수 없게 돼요.</span>
+      <button id="confirmYes" type="button" class="danger">새로 만들기</button>
+      <button id="confirmNo" type="button">그대로 두기</button>
+    </div>
+    <div class="fp">
+      <span class="label">열쇠 지문</span>
+      <span id="fpWords" class="words"><span class="chip wait">열쇠를 넣으면 나와요</span></span>
+    </div>
+    <div id="weak" class="note warn" hidden>직접 만든 열쇠가 짧아요. 16자 이상, 남이 짐작 못 할 문장을 쓰거나 '새 열쇠 만들기'를 쓰세요.</div>
+    <div class="opts">
+      <label><input id="remember" type="checkbox" checked> 이 기기에 열쇠 기억하기</label>
+      <span>둘의 열쇠 지문이 같으면 같은 열쇠예요. 만나서 서로 확인하세요.</span>
+    </div>
+    <div id="keyStatus" class="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="panes">
+    <div class="card">
+      <div class="pane-head"><div class="left"><h2><label for="plain">보통 말</label></h2><span id="tagPlain" class="tag" hidden>예시</span></div></div>
+      <textarea id="plain" placeholder="하고 싶은 말을 쓰세요"></textarea>
+      <div class="actions">
+        <button id="doEncode" type="button" class="primary">은어로 바꾸기</button>
+        <button id="copyPlain" type="button">복사</button>
+        <span class="status"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
+      </div>
+      <div id="plainStatus" class="status" role="status" aria-live="polite"></div>
+    </div>
+    <div class="card">
+      <div class="pane-head">
+        <div class="left"><h2><label for="slang">은어</label></h2><span id="tagSlang" class="tag" hidden>예시</span></div>
+        <div class="seg" role="group" aria-label="은어 글자">
+          <button id="styleHanja" type="button" aria-pressed="true">한자</button>
+          <button id="styleHangul" type="button" aria-pressed="false">한글</button>
+        </div>
+      </div>
+      <textarea id="slang" placeholder="받은 은어를 붙여 넣으면 바로 풀어요"></textarea>
+      <div class="actions">
+        <button id="doDecode" type="button" class="primary">보통 말로 풀기</button>
+        <button id="copySlang" type="button">복사</button>
+        <span class="status"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
+      </div>
+      <div id="slangStatus" class="status" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="howTitle">
+    <h2 id="howTitle">어떻게 지켜지나</h2>
+    <div class="how">
+      <div>
+        <h3>열쇠가 곧 사전</h3>
+        <p>열쇠마다 쓰는 글자(한자 16,384자, 한글 8,192자)와 그 순서가 통째로 달라지고, 내용은 <b>AES-256</b>으로 잠깁니다. 다른 두 사람이 이 페이지로 은어를 만들어도 열쇠가 다르니 서로의 말은 못 풉니다.</p>
+      </div>
+      <div>
+        <h3>짧게, 그래도 매번 다르게</h3>
+        <p>한자 한 글자에 14비트, 한글 한 글자에 13비트를 담고 보통 말도 꾹 눌러 담아서 은어가 짧습니다. 같은 문장을 다시 바꿔도 매번 다른 은어가 나와요.</p>
+      </div>
+      <div>
+        <h3>고치면 티가 남</h3>
+        <p>은어에서 한 글자라도 바뀌거나 빠지면 풀리지 않습니다. 띄어쓰기, 문장부호, 이모지는 섞어도 괜찮아요. 한자 은어에는 한글로 아무 말이나 덧붙여도 됩니다.</p>
+      </div>
+      <div>
+        <h3>열쇠는 만나서 전하세요</h3>
+        <p>비밀은 열쇠 하나에만 있습니다. 은어를 보내는 앱으로 열쇠까지 보내면 소용없어요. 열쇠를 잃으면 <b>누구도</b> 못 풉니다. 모든 계산은 이 브라우저 안에서만 하고, 아무것도 밖으로 보내지 않습니다.</p>
+      </div>
+    </div>
+  </section>
+  <footer>PBKDF2-SHA256 21만 번 → AES-256-CTR + HMAC-SHA256 48비트 꼬리표(SIV 방식). 한자 14비트, 한글 13비트. 형식 v2.</footer>
+</div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const te = new TextEncoder();
+  const SALT = te.encode("dulman-eoneo/v2");
+  const ITER = 210000;
+  const TAG_BITS = 48, RAND_BITS = 16;
+
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const STYLES = {
+    hanja:  { base: range(0x4E00, 0x9FA5), bits: 14, is: c => c >= 0x4E00 && c <= 0x9FFF },
+    hangul: { base: range(0xAC00, 0xD7A3), bits: 13, is: c => c >= 0xAC00 && c <= 0xD7A3 }
+  };
+
+  const WORDS = "사과 바다 구름 나무 하늘 별빛 고래 여우 토끼 참새 노을 바람 연필 우산 단추 열매 모래 달빛 이슬 소금 버섯 감자 호박 수박 포도 자두 앵두 보리 두부 만두 국수 김밥 거울 시계 촛불 등대 기차 풍선 연못 언덕 골목 다리 지붕 창문 계단 편지 엽서 모자 장갑 양말 이불 베개 반지 나비 거북 수달 오리 펭귄 사슴 늑대 까치 제비 하마 기린".split(" ");
+
+  function normKey(s) {
+    s = s.normalize("NFC").trim();
+    if (/^[0-9a-z\s-]+$/i.test(s)) s = s.replace(/[\s-]/g, "").toLowerCase();
+    return s;
+  }
+
+  function shuffled(base, stream, off, take) {
+    const p = base.slice();
+    for (let i = p.length - 1; i > 0; i--) {
+      const j = stream[off + i] % (i + 1);
+      const t = p[i]; p[i] = p[j]; p[j] = t;
+    }
+    const chars = p.slice(0, take).map(c => String.fromCharCode(c));
+    return { chars, index: new Map(chars.map((ch, i) => [ch, i])) };
+  }
+
+  let cacheKey = null, cacheVal = null;
+  function derive(raw) {
+    const k = normKey(raw);
+    if (!k) return Promise.reject(new Error("nokey"));
+    if (cacheKey === k) return cacheVal;
+    cacheKey = k;
+    cacheVal = (async () => {
+      const base = await crypto.subtle.importKey("raw", te.encode(k), "PBKDF2", false, ["deriveBits"]);
+      const b = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: SALT, iterations: ITER, hash: "SHA-256" }, base, 1024));
+      const enc = await crypto.subtle.importKey("raw", b.slice(0, 32), "AES-CTR", false, ["encrypt"]);
+      const mac = await crypto.subtle.importKey("raw", b.slice(32, 64), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const permKey = await crypto.subtle.importKey("raw", b.slice(64, 96), "AES-CTR", false, ["encrypt"]);
+      const nA = STYLES.hanja.base.length, nB = STYLES.hangul.base.length;
+      const stream = new Uint32Array(await crypto.subtle.encrypt({ name: "AES-CTR", counter: new Uint8Array(16), length: 64 }, permKey, new Uint8Array((nA + nB) * 4)));
+      const alpha = {
+        hanja: shuffled(STYLES.hanja.base, stream, 0, 1 << STYLES.hanja.bits),
+        hangul: shuffled(STYLES.hangul.base, stream, nA, 1 << STYLES.hangul.bits)
+      };
+      const fp = [b[96], b[97], b[98]].map(x => WORDS[x % WORDS.length]);
+      return { enc, mac, alpha, fp };
+    })();
+    cacheVal.catch(() => { cacheKey = null; });
+    return cacheVal;
+  }
+
+  // ---- 비트 도구 ----
+  const pushN = (a, v, n) => { for (let i = n - 1; i >= 0; i--) a.push((v >>> i) & 1); };
+  const readN = (a, i, n) => { let v = 0; for (let k = 0; k < n; k++) v = v * 2 + a[i + k]; return v; };
+  function packBits(bits) {
+    const out = new Uint8Array(Math.ceil(bits.length / 8));
+    for (let i = 0; i < bits.length; i++) if (bits[i]) out[i >> 3] |= 0x80 >> (i & 7);
+    return out;
+  }
+  const unpackBits = (bytes, n) => Array.from({ length: n }, (_, i) => (bytes[i >> 3] >> (7 - (i & 7))) & 1);
+
+  // 보통 말 압축: 한글 음절 15비트, 영문·숫자·기호 9비트, 나머지 18비트
+  function textToBits(t, out) {
+    for (let i = 0; i < t.length; i++) {
+      const c = t.charCodeAt(i);
+      if (c >= 0xAC00 && c <= 0xD7A3) { out.push(0); pushN(out, c - 0xAC00, 14); }
+      else if (c < 128) { out.push(1, 0); pushN(out, c, 7); }
+      else { out.push(1, 1); pushN(out, c, 16); }
+    }
+    return out;
+  }
+  function bitsToText(bits) {
+    let s = "", i = 0;
+    while (i < bits.length) {
+      const left = bits.length - i;
+      if (bits[i] === 0) { if (left < 15) throw new Error("mismatch"); s += String.fromCharCode(0xAC00 + readN(bits, i + 1, 14)); i += 15; }
+      else if (left < 9) throw new Error("mismatch");
+      else if (bits[i + 1] === 0) { s += String.fromCharCode(readN(bits, i + 2, 7)); i += 9; }
+      else { if (left < 18) throw new Error("mismatch"); s += String.fromCharCode(readN(bits, i + 2, 16)); i += 18; }
+    }
+    return s;
+  }
+
+  async function macTag(k, payload) {
+    const packed = packBits(payload);
+    const input = new Uint8Array(packed.length + 4);
+    new DataView(input.buffer).setUint32(0, payload.length);
+    input.set(packed, 4);
+    return new Uint8Array(await crypto.subtle.sign("HMAC", k.mac, input)).slice(0, TAG_BITS / 8);
+  }
+  async function xorStream(k, tag, bits) {
+    const ctr = new Uint8Array(16); ctr.set(tag);
+    const ks = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CTR", counter: ctr, length: 64 }, k.enc, new Uint8Array(Math.ceil(bits.length / 8))));
+    return bits.map((b, i) => b ^ ((ks[i >> 3] >> (7 - (i & 7))) & 1));
+  }
+
+  function group(chars, style) {
+    let out = "", i = 0;
+    while (i < chars.length) {
+      const n = style === "hanja" ? 4 : 2 + Math.floor(Math.random() * 3);
+      out += chars.slice(i, i + n).join(""); i += n;
+      if (i < chars.length) out += " ";
+    }
+    return out;
+  }
+
+  async function toSlang(text, keyStr, style) {
+    const k = await derive(keyStr);
+    const S = STYLES[style], A = k.alpha[style];
+    const r = crypto.getRandomValues(new Uint8Array(RAND_BITS / 8));
+    const payload = [];
+    for (const x of r) pushN(payload, x, 8);
+    textToBits(text, payload);
+    const tag = await macTag(k, payload);
+    const all = unpackBits(tag, TAG_BITS).concat(await xorStream(k, tag, payload));
+    all.push(1);
+    while (all.length % S.bits) all.push(0);
+    const chars = [];
+    for (let i = 0; i < all.length; i += S.bits) chars.push(A.chars[readN(all, i, S.bits)]);
+    return group(chars, style);
+  }
+
+  function detectStyle(s) {
+    for (const ch of s) if (STYLES.hanja.is(ch.codePointAt(0))) return "hanja";
+    for (const ch of s) if (STYLES.hangul.is(ch.codePointAt(0))) return "hangul";
+    return null;
+  }
+  async function fromSlang(s, keyStr) {
+    const style = detectStyle(s);
+    if (!style) throw new Error("empty");
+    const k = await derive(keyStr);
+    const S = STYLES[style], A = k.alpha[style];
+    let bits = [];
+    for (const ch of s) {
+      if (!S.is(ch.codePointAt(0))) continue;
+      const v = A.index.get(ch);
+      if (v === undefined) throw new Error("mismatch");
+      pushN(bits, v, S.bits);
+    }
+    const end = bits.lastIndexOf(1);
+    if (end < TAG_BITS + RAND_BITS) throw new Error("mismatch");
+    bits = bits.slice(0, end);
+    const tag = packBits(bits.slice(0, TAG_BITS));
+    const payload = await xorStream(k, tag, bits.slice(TAG_BITS));
+    const want = await macTag(k, payload);
+    let diff = 0; for (let i = 0; i < want.length; i++) diff |= want[i] ^ tag[i];
+    if (diff) throw new Error("mismatch");
+    return bitsToText(payload.slice(RAND_BITS));
+  }
+  window.__eoneo = { toSlang, fromSlang, derive };
+
+  // ---------- UI ----------
+  const keyEl = $("#key"), plainEl = $("#plain"), slangEl = $("#slang"), rememberEl = $("#remember");
+  const LS_KEY = "eoneo.key", LS_REM = "eoneo.remember", LS_STYLE = "eoneo.style";
+  const MISMATCH = "이 열쇠로는 풀리지 않아요. 열쇠가 다르거나, 은어에서 글자가 빠졌거나 바뀌었어요.";
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  function say(el, msg, kind) { el.textContent = msg || ""; el.className = "status" + (kind ? " " + kind : ""); }
+
+  let style = store.get(LS_STYLE) === "hangul" ? "hangul" : "hanja";
+  function paintStyle() {
+    $("#styleHanja").setAttribute("aria-pressed", String(style === "hanja"));
+    $("#styleHangul").setAttribute("aria-pressed", String(style === "hangul"));
+  }
+
+  function newKeyString() {
+    const A = "0123456789abcdefghjkmnpqrstvwxyz";
+    const r = crypto.getRandomValues(new Uint8Array(30));
+    let s = ""; for (const b of r) s += A[b & 31];
+    return s.match(/.{5}/g).join("-");
+  }
+  const isGenerated = s => /^[0-9a-z]{30}$/.test(normKey(s));
+
+  function persist() {
+    if (rememberEl.checked && keyEl.value.trim()) { store.set(LS_KEY, keyEl.value.trim()); store.set(LS_REM, "1"); }
+    else { store.del(LS_KEY); store.set(LS_REM, rememberEl.checked ? "1" : "0"); }
+  }
+
+  let fpTimer = null, fpSeq = 0;
+  function refreshKey() {
+    persist();
+    const raw = keyEl.value;
+    const k = normKey(raw);
+    $("#weak").hidden = !k || isGenerated(raw) || k.length >= 16;
+    const fpEl = $("#fpWords");
+    if (!k) { fpEl.innerHTML = '<span class="chip wait">열쇠를 넣으면 나와요</span>'; return; }
+    fpEl.innerHTML = '<span class="chip wait">계산하는 중…</span>';
+    const seq = ++fpSeq;
+    clearTimeout(fpTimer);
+    fpTimer = setTimeout(() => {
+      derive(raw).then(d => {
+        if (seq !== fpSeq) return;
+        fpEl.innerHTML = "";
+        d.fp.forEach(w => { const c = document.createElement("span"); c.className = "chip"; c.textContent = w; fpEl.appendChild(c); });
+      }).catch(() => { if (seq === fpSeq) fpEl.innerHTML = '<span class="chip wait">계산 실패</span>'; });
+    }, 350);
+  }
+
+  function clearExample() { $("#tagPlain").hidden = true; $("#tagSlang").hidden = true; $("#firstNote").hidden = true; }
+  const countChars = s => { const st = detectStyle(s); let n = 0; if (st) for (const ch of s) if (STYLES[st].is(ch.codePointAt(0))) n++; return n; };
+
+  async function doEncode() {
+    const st = $("#plainStatus");
+    if (!keyEl.value.trim()) { say(st, "먼저 위에 열쇠를 넣어 주세요.", "err"); keyEl.focus(); return; }
+    if (!plainEl.value) { say(st, "바꿀 말을 먼저 쓰세요.", "err"); plainEl.focus(); return; }
+    const btn = $("#doEncode"); btn.disabled = true; say(st, "바꾸는 중…");
+    try {
+      slangEl.value = await toSlang(plainEl.value, keyEl.value, style);
+      say(st, "은어로 바꿨어요. 오른쪽에서 복사해 보내세요.", "ok");
+      say($("#slangStatus"), "은어 " + countChars(slangEl.value) + "자");
+    } catch (e) { say(st, "바꾸지 못했어요. 열쇠를 다시 확인해 주세요.", "err"); }
+    btn.disabled = false;
+  }
+  async function doDecode() {
+    const st = $("#slangStatus");
+    if (!keyEl.value.trim()) { say(st, "먼저 위에 열쇠를 넣어 주세요.", "err"); keyEl.focus(); return; }
+    if (!slangEl.value.trim()) { say(st, "받은 은어를 먼저 붙여 넣으세요.", "err"); slangEl.focus(); return; }
+    const btn = $("#doDecode"); btn.disabled = true; say(st, "푸는 중…");
+    try {
+      plainEl.value = await fromSlang(slangEl.value, keyEl.value);
+      say(st, "풀었어요. 왼쪽 칸에 원래 말이 있어요.", "ok"); say($("#plainStatus"), "");
+    } catch (e) {
+      say(st, e.message === "empty" ? "은어 글자가 없어요. 받은 은어를 그대로 붙여 넣으세요." : MISMATCH, "err");
+    }
+    btn.disabled = false;
+  }
+
+  async function copyText(text, statusEl, label) {
+    if (!text) { say(statusEl, "복사할 내용이 없어요.", "err"); return; }
+    try { await navigator.clipboard.writeText(text); say(statusEl, label + " 복사했어요.", "ok"); }
+    catch (e) {
+      const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+      say(statusEl, ok ? label + " 복사했어요." : "자동 복사가 막혀 있어요. 직접 선택해서 복사해 주세요.", ok ? "ok" : "err");
+    }
+  }
+
+  function setStyle(s) {
+    if (s === style) return;
+    style = s; store.set(LS_STYLE, s); paintStyle();
+    if (plainEl.value && keyEl.value.trim()) doEncode();
+  }
+  $("#styleHanja").addEventListener("click", () => setStyle("hanja"));
+  $("#styleHangul").addEventListener("click", () => setStyle("hangul"));
+
+  keyEl.addEventListener("input", () => { clearExample(); refreshKey(); });
+  rememberEl.addEventListener("change", persist);
+  $("#toggleKey").addEventListener("click", () => {
+    const show = keyEl.type === "password";
+    keyEl.type = show ? "text" : "password";
+    $("#toggleKey").textContent = show ? "가리기" : "보기";
+  });
+  $("#copyKey").addEventListener("click", () => copyText(keyEl.value.trim(), $("#keyStatus"), "열쇠를"));
+  function makeNewKey() {
+    keyEl.value = newKeyString(); keyEl.type = "text"; $("#toggleKey").textContent = "가리기";
+    $("#confirmNew").hidden = true; clearExample(); refreshKey();
+    say($("#keyStatus"), "새 열쇠를 만들었어요. 상대에게 이 열쇠를 전하세요.", "ok");
+  }
+  $("#newKey").addEventListener("click", () => {
+    if (keyEl.value.trim()) $("#confirmNew").hidden = false; else makeNewKey();
+  });
+  $("#confirmYes").addEventListener("click", makeNewKey);
+  $("#confirmNo").addEventListener("click", () => { $("#confirmNew").hidden = true; });
+
+  $("#doEncode").addEventListener("click", doEncode);
+  $("#doDecode").addEventListener("click", doDecode);
+  $("#copyPlain").addEventListener("click", () => copyText(plainEl.value, $("#plainStatus"), "보통 말을"));
+  $("#copySlang").addEventListener("click", () => copyText(slangEl.value, $("#slangStatus"), "은어를"));
+  plainEl.addEventListener("input", clearExample);
+  slangEl.addEventListener("input", clearExample);
+  plainEl.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); doEncode(); } });
+  slangEl.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); doDecode(); } });
+  slangEl.addEventListener("paste", () => setTimeout(doDecode, 0));
+
+  // ---------- 시작 ----------
+  paintStyle();
+  const saved = store.get(LS_KEY);
+  if (store.get(LS_REM) === "0") rememberEl.checked = false;
+  if (saved) {
+    keyEl.value = saved; refreshKey();
+  } else {
+    keyEl.value = newKeyString(); keyEl.type = "text"; $("#toggleKey").textContent = "가리기";
+    $("#firstNote").hidden = false; refreshKey();
+    plainEl.value = "내일 7시에 거기서 보자";
+    $("#tagPlain").hidden = false; $("#tagSlang").hidden = false;
+    toSlang(plainEl.value, keyEl.value, style).then(s => {
+      if ($("#tagSlang").hidden) return;
+      slangEl.value = s; say($("#slangStatus"), "은어 " + countChars(s) + "자");
+    }).catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
