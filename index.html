@@ -137,7 +137,7 @@ footer { font-size: 12px; color: var(--muted); }
   <section class="card" aria-labelledby="keyTitle">
     <h2 id="keyTitle">우리 열쇠</h2>
     <div id="recvNote" class="note" hidden>은어가 도착했어요. 상대에게 받은 열쇠를 아래 칸에 넣으면 바로 풀려요.</div>
-    <div id="firstNote" class="note" hidden>처음이라 새 열쇠를 하나 만들어 뒀어요. 이 열쇠를 상대에게 전하면 바로 같이 쓸 수 있어요. 아래 두 칸은 이 열쇠로 만든 예시예요.</div>
+    <div id="firstNote" class="note" hidden>상대에게 받은 열쇠가 있으면 아래 칸에 넣으세요. 처음 시작하는 쪽이면 '새 열쇠 만들기'를 눌러 열쇠를 만들고 상대에게 전하세요.</div>
     <div class="keyrow">
       <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="열쇠를 넣거나 새로 만드세요" aria-label="열쇠">
       <button id="toggleKey" type="button">보기</button>
@@ -155,7 +155,7 @@ footer { font-size: 12px; color: var(--muted); }
     </div>
     <div id="weak" class="note warn" hidden>직접 만든 열쇠가 짧아요. 16자 이상, 남이 짐작 못 할 문장을 쓰거나 '새 열쇠 만들기'를 쓰세요.</div>
     <div class="opts">
-      <label><input id="remember" type="checkbox" checked> 이 기기에 열쇠 기억하기</label>
+      <label><input id="remember" type="checkbox"> 이 기기에 열쇠 기억하기</label>
       <span>둘의 열쇠 지문이 같으면 같은 열쇠예요. 만나서 서로 확인하세요.</span>
     </div>
     <div id="keyStatus" class="status" role="status" aria-live="polite"></div>
@@ -406,7 +406,7 @@ footer { font-size: 12px; color: var(--muted); }
 
   // ---------- UI ----------
   const keyEl = $("#key"), plainEl = $("#plain"), slangEl = $("#slang"), rememberEl = $("#remember");
-  const LS_KEY = "eoneo.key", LS_REM = "eoneo.remember", LS_STYLE = "eoneo.style";
+  const LS_KEY = "eoneo.v3.key", LS_REM = "eoneo.v3.remember", LS_STYLE = "eoneo.style";
   const MISMATCH = "이 열쇠로는 풀리지 않아요. 열쇠가 다르거나, 은어에서 글자가 빠졌거나 바뀌었어요.";
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -590,8 +590,10 @@ footer { font-size: 12px; color: var(--muted); }
 
   // ---------- 시작 ----------
   paintStyle();
-  const saved = store.get(LS_KEY);
-  if (store.get(LS_REM) === "0") rememberEl.checked = false;
+  // 예전 판이 자동으로 만들어 저장한 열쇠는 지운다
+  store.del("eoneo.key"); store.del("eoneo.remember");
+  rememberEl.checked = store.get(LS_REM) === "1";
+  const saved = rememberEl.checked ? store.get(LS_KEY) : null;
   const incoming = hashToSlang(location.hash);
   if (incoming) {
     if (saved) { keyEl.value = saved; refreshKey(); }
@@ -599,14 +601,7 @@ footer { font-size: 12px; color: var(--muted); }
   } else if (saved) {
     keyEl.value = saved; refreshKey();
   } else {
-    keyEl.value = newKeyString(); keyEl.type = "text"; $("#toggleKey").textContent = "가리기";
     $("#firstNote").hidden = false; refreshKey();
-    plainEl.value = "내일 7시에 거기서 보자";
-    $("#tagPlain").hidden = false; $("#tagSlang").hidden = false;
-    toSlang(plainEl.value, keyEl.value, style).then(s => {
-      if ($("#tagSlang").hidden) return;
-      slangEl.value = s; say($("#slangStatus"), "은어 " + countChars(s) + "자");
-    }).catch(() => {});
   }
 })();
 </script>
