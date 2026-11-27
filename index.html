@@ -136,6 +136,7 @@ footer { font-size: 12px; color: var(--muted); }
 
   <section class="card" aria-labelledby="keyTitle">
     <h2 id="keyTitle">우리 열쇠</h2>
+    <div id="recvNote" class="note" hidden>은어가 도착했어요. 상대에게 받은 열쇠를 아래 칸에 넣으면 바로 풀려요.</div>
     <div id="firstNote" class="note" hidden>처음이라 새 열쇠를 하나 만들어 뒀어요. 이 열쇠를 상대에게 전하면 바로 같이 쓸 수 있어요. 아래 두 칸은 이 열쇠로 만든 예시예요.</div>
     <div class="keyrow">
       <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="열쇠를 넣거나 새로 만드세요" aria-label="열쇠">
@@ -182,6 +183,7 @@ footer { font-size: 12px; color: var(--muted); }
       <textarea id="slang" placeholder="받은 은어를 붙여 넣으면 바로 풀어요"></textarea>
       <div class="actions">
         <button id="doDecode" type="button" class="primary">보통 말로 풀기</button>
+        <button id="shareLink" type="button">링크로 보내기</button>
         <button id="copySlang" type="button">복사</button>
         <span class="status"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
       </div>
@@ -368,7 +370,39 @@ footer { font-size: 12px; color: var(--muted); }
     if (diff) throw new Error("mismatch");
     return bitsToText(payload.slice(RAND_BITS));
   }
-  window.__eoneo = { toSlang, fromSlang, derive };
+  // ---- 링크: 은어 글자만 골라 UTF-16을 base64url로 (#e…) ----
+  function slangChars(s) {
+    const st = detectStyle(s);
+    return st ? [...s].filter(ch => STYLES[st].is(ch.codePointAt(0))) : [];
+  }
+  function slangToHash(s) {
+    const cs = slangChars(s);
+    let bin = "";
+    for (const ch of cs) { const c = ch.charCodeAt(0); bin += String.fromCharCode(c >> 8, c & 255); }
+    return "e" + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function hashToSlang(h) {
+    h = (h || "").replace(/^#/, "");
+    if (!h) return "";
+    if (/^e[A-Za-z0-9_-]+$/.test(h)) {
+      try {
+        let b = h.slice(1).replace(/-/g, "+").replace(/_/g, "/");
+        while (b.length % 4) b += "=";
+        const bin = atob(b);
+        let out = "";
+        for (let i = 0; i + 1 < bin.length; i += 2) out += String.fromCharCode((bin.charCodeAt(i) << 8) | bin.charCodeAt(i + 1));
+        if (detectStyle(out)) return out;
+      } catch (e) {}
+    }
+    try { h = decodeURIComponent(h); } catch (e) {}
+    return detectStyle(h) ? h : "";
+  }
+  function prettySlang(s) {
+    const st = detectStyle(s), cs = slangChars(s), n = st === "hanja" ? 4 : 3, out = [];
+    for (let i = 0; i < cs.length; i += n) out.push(cs.slice(i, i + n).join(""));
+    return out.join(" ");
+  }
+  window.__eoneo = { toSlang, fromSlang, derive, slangToHash, hashToSlang, prettySlang };
 
   // ---------- UI ----------
   const keyEl = $("#key"), plainEl = $("#plain"), slangEl = $("#slang"), rememberEl = $("#remember");
@@ -469,7 +503,50 @@ footer { font-size: 12px; color: var(--muted); }
   $("#styleHanja").addEventListener("click", () => setStyle("hanja"));
   $("#styleHangul").addEventListener("click", () => setStyle("hangul"));
 
-  keyEl.addEventListener("input", () => { clearExample(); refreshKey(); });
+  // ---- 링크로 보내기 / 링크로 받기 ----
+  const SITE = "https://tjdgus551775-cell.github.io/eoneo/";
+  let waitingKey = false, recvTimer = null;
+  $("#shareLink").addEventListener("click", async () => {
+    const st = $("#slangStatus");
+    const s = slangEl.value.trim();
+    if (!detectStyle(s)) { say(st, "먼저 은어를 만드세요.", "err"); return; }
+    const url = SITE + "#" + slangToHash(s);
+    const text = prettySlang(s) + "\n풀어보기 → " + url;
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+      try { await navigator.share({ text }); say(st, "보냈어요.", "ok"); return; }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    copyText(text, st, "은어와 풀어보기 링크를");
+  });
+
+  function receive(s) {
+    clearExample();
+    slangEl.value = prettySlang(s);
+    plainEl.value = "";
+    say($("#plainStatus"), "");
+    if (keyEl.value.trim()) { waitingKey = false; $("#recvNote").hidden = true; doDecode(); }
+    else {
+      waitingKey = true; $("#recvNote").hidden = false;
+      keyEl.type = "text"; $("#toggleKey").textContent = "가리기";
+      say($("#slangStatus"), "받은 은어예요. 열쇠를 넣으면 풀려요.");
+      keyEl.focus();
+    }
+  }
+  window.addEventListener("hashchange", () => { const s = hashToSlang(location.hash); if (s) receive(s); });
+
+  keyEl.addEventListener("input", () => {
+    clearExample(); refreshKey();
+    if (!waitingKey || !detectStyle(slangEl.value)) return;
+    clearTimeout(recvTimer);
+    recvTimer = setTimeout(async () => {
+      const st = $("#slangStatus");
+      try {
+        plainEl.value = await fromSlang(slangEl.value, keyEl.value);
+        waitingKey = false; $("#recvNote").hidden = true;
+        say(st, "풀었어요. 왼쪽 칸에 원래 말이 있어요.", "ok");
+      } catch (e) { if (keyEl.value.trim()) say(st, "아직 안 풀려요. 받은 열쇠를 정확히 넣어 주세요.", "err"); }
+    }, 700);
+  });
   rememberEl.addEventListener("change", persist);
   $("#toggleKey").addEventListener("click", () => {
     const show = keyEl.type === "password";
@@ -502,7 +579,11 @@ footer { font-size: 12px; color: var(--muted); }
   paintStyle();
   const saved = store.get(LS_KEY);
   if (store.get(LS_REM) === "0") rememberEl.checked = false;
-  if (saved) {
+  const incoming = hashToSlang(location.hash);
+  if (incoming) {
+    if (saved) { keyEl.value = saved; refreshKey(); }
+    receive(incoming);
+  } else if (saved) {
     keyEl.value = saved; refreshKey();
   } else {
     keyEl.value = newKeyString(); keyEl.type = "text"; $("#toggleKey").textContent = "가리기";
