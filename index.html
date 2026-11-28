@@ -101,8 +101,6 @@ button:disabled { opacity: .55; cursor: progress; }
 .stage {
   background: var(--letter-bg); color: var(--letter-ink); border-radius: 14px;
   padding: 24px clamp(18px, 4vw, 36px) 22px; display: flex; flex-direction: column; gap: 16px; min-width: 0;
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 55px, var(--letter-line) 55px, var(--letter-line) 56px);
-  background-position: 0 70px; background-size: 100% calc(100% - 140px); background-repeat: no-repeat;
 }
 .stage-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .stage-label { font-size: 13px; letter-spacing: .04em; color: var(--letter-dim); }
@@ -116,6 +114,7 @@ button:disabled { opacity: .55; cursor: progress; }
 .stage-text {
   font-family: var(--f-glyph); font-size: clamp(24px, 4.6vw, 36px); line-height: 56px; min-height: 56px;
   word-break: keep-all; overflow-wrap: anywhere; white-space: pre-wrap; letter-spacing: .03em;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 55px, var(--letter-line) 55px, var(--letter-line) 56px);
 }
 .stage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .stage-actions button { background: transparent; color: var(--letter-ink); border-color: var(--letter-line); }
@@ -660,8 +659,6 @@ footer { font-size: 12px; color: var(--muted); }
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d");
     g.fillStyle = "#16193A"; g.fillRect(0, 0, W, H);
-    g.strokeStyle = "rgba(239,231,210,0.10)"; g.lineWidth = 2;
-    for (let y = 330; y < H - 280; y += 96) { g.beginPath(); g.moveTo(X, y); g.lineTo(W - X, y); g.stroke(); }
     g.fillStyle = "#EFE7D2"; g.font = "600 42px " + BODY_FONTS; g.textBaseline = "alphabetic";
     g.fillText("둘만의 은어", X, 160);
     g.fillStyle = "rgba(239,231,210,0.6)"; g.font = "400 30px " + BODY_FONTS;
@@ -679,6 +676,8 @@ footer { font-size: 12px; color: var(--muted); }
       if (lines.length * size * 1.55 <= bottom - top) break;
     }
     const lh = size * 1.55, y0 = top + (bottom - top - lines.length * lh) / 2 + size * 1.1;
+    g.strokeStyle = "rgba(239,231,210,0.14)"; g.lineWidth = 2;
+    lines.forEach((ln, i) => { const y = y0 + i * lh + size * 0.32; g.beginPath(); g.moveTo(X, y); g.lineTo(W - X, y); g.stroke(); });
     g.fillStyle = "#EFE7D2";
     lines.forEach((ln, i) => g.fillText(ln, X, y0 + i * lh));
     g.font = "600 46px " + BODY_FONTS; g.fillStyle = "#EFE7D2";
